@@ -11,7 +11,7 @@ const ptr=new Map();let pinch=null;
 const at=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
 cv.addEventListener('pointerdown',e=>{try{cv.setPointerCapture(e.pointerId)}catch(_){}ptr.set(e.pointerId,at(e));
   if(ptr.size===2){if(drag&&drag.undo)hist.pop();if(drag&&drag.back){plan=drag.back}drag=null;const q=[...ptr.values()];pinch={d:Math.hypot(q[0][0]-q[1][0],q[0][1]-q[1][1]),m:[(q[0][0]+q[1][0])/2,(q[0][1]+q[1][1])/2]};draw();return}
-  if(ptr.size>2)return;const s=at(e),p=toW(...s);if(open_)shut();
+  if(ptr.size>2)return;const s=at(e),p=toW(...s);
   if(cam){drag={kind:'look',s,l:look};return}
   if(tool==='move'){const i=pick(s,16);if(i!=null){const o=plan.objs[i];let part='all';if(o.a){const da=px(o.a,s),db=px(o.b,s);if(Math.min(da,db)<22)part=da<db?'a':'b'}drag={kind:'obj',i,part,s,p0:p,orig:clone(o),back:clone(plan)}}else drag={kind:'pan',s,v:{...view}}}
   else if(tool==='taper'||tool==='line'){const q=snap(p);drag={kind:'run',obj:{k:tool,a:q,b:q},lens:1,pt:p}}
@@ -177,9 +177,11 @@ const CRAFT=[['dig','Dig','Drag a box where the hole goes. It replaces the old o
 const toolName=()=>tool==='sign'?SIGN[signType][0]:tool==='util'?UTIL[utilType][0]:[...TOOLS,...CRAFT].find(t=>t[0]===tool)[1];
 const btn=(n,fn,pressed,cls)=>{const b=el('button',n,cls);if(pressed!=null)b.setAttribute('aria-pressed',!!pressed);b.onclick=fn;return b};
 const row=(...k)=>{const r=el('div',null,'row');r.append(...k);return r};
-function shut(){open_=null;$('sheet').hidden=true;mark()}
-function mark(){for(const k of['tools','layers','views','menu'])$(k).setAttribute('aria-expanded',open_===k)}
-function show(k){const same=open_===k,y=same?$('sheet').scrollTop:0;open_=k;const E=$('sheet');E.replaceChildren();const x=btn('Close',shut);x.id='x';E.append(x);SHEET[k](E);E.hidden=false;E.scrollTop=y;$('hint').hidden=true;mark()}
+function shut(){open_=null;$('sheet').hidden=true;mark();size()}
+/* PURPLE PHONE EDIT: slim menus sit under the drawing and never cover it */
+const LOW=['tools','layers','views'];
+function mark(){for(const k of[...LOW,'menu'])$(k).setAttribute('aria-expanded',open_===k);$('tools').textContent=open_==='tools'?'Close':toolName();$('layers').textContent=open_==='layers'?'Close':'Layers';$('views').textContent=open_==='views'?'Close':'Views'}
+function show(k){const E=$('sheet'),same=open_===k,y=same?E.scrollTop:0,xs=same?[...E.querySelectorAll('.row')].map(r=>r.scrollLeft):[],low=LOW.includes(k);open_=k;E.replaceChildren();E.className=low?'low':'';if(!low){const x=btn('Close',shut);x.id='x';E.append(x)}SHEET[k](E);E.hidden=false;E.scrollTop=y;[...E.querySelectorAll('.row')].forEach((r,i)=>r.scrollLeft=xs[i]||0);$('hint').hidden=true;mark();size()}
 const toggle=k=>open_===k?shut():show(k);
 const use=(k,h)=>{tool=k;if(k!=='ruler')ruler=null;if(cam)leave();shut();ui();say(h);draw()};
 const SHEET={
@@ -188,16 +190,15 @@ tools(E){E.append(el('h2','Tools'),row(...TOOLS.map(t=>btn(t[1],()=>use(t[0],t[2
   if(mode==='craft'){E.append(el('h2','Build the place'),row(...CRAFT.map(t=>btn(t[1],()=>use(t[0],t[2]),tool===t[0]))));E.append(el('h2','Bury something'),row(...Object.keys(UTIL).map(k=>btn(UTIL[k][0],()=>{utilType=k;on[k]=true;use('util','Drag to run the line.')},tool==='util'&&utilType===k))))}
   const r=row();if(job.ns&&job.ctl!=='none')r.append(btn(job.ctl==='signal'?(plan.off?'Signal is off':'Signal is on'):(plan.off?'Stop signs covered':'Stop signs showing'),()=>{snapNow();plan.off=!plan.off;changed();show('tools')},plan.off));
   r.append(btn('Clear my zone',()=>{if(plan.objs.length||plan.off){snapNow();plan={objs:[],off:false};changed();shut()}}));E.append(el('h2','The rest'),r)},
-layers(E){for(const[n,L]of LAYERS){E.append(el('h2',n));const r=row();for(const[k,t,c]of L){const b=btn('',()=>{on[k]=!on[k];store.set('layers',on);show('layers');draw()},on[k]);if(c){const s=el('span',null,'sw');s.style.background=c;b.append(s)}b.append(t);r.append(b)}
-    const all=L.every(q=>on[q[0]]);r.append(btn(all?'Hide all of these':'Show all of these',()=>{L.forEach(q=>on[q[0]]=!all);store.set('layers',on);show('layers');draw()}));E.append(r)}
-  E.append(el('p','Pipe and wire colors match real locate paint. Where they run is made up, so nobody dig by this.','dim'))},
+layers(E){for(const[n,L]of LAYERS){E.append(el('h2',n));const r=row(),all=L.every(q=>on[q[0]]);r.append(btn(all?'Hide all':'Show all',()=>{L.forEach(q=>on[q[0]]=!all);store.set('layers',on);show('layers');draw()}));for(const[k,t,c]of L){const b=btn('',()=>{on[k]=!on[k];store.set('layers',on);show('layers');draw()},on[k]);if(c){const s=el('span',null,'sw');s.style.background=c;b.append(s)}b.append(t);r.append(b)}E.append(r)}
+  E.append(el('p','Real locate colors, made up routes. Nobody dig by this.','dim'))},
 views(E){const D=job.ns?['E','W','N','S']:['E','W'];E.append(el('h2','Traffic'),row(...[['off','No cars'],['light','Light'],['busy','Busy']].map(q=>btn(q[1],()=>{if(cam&&q[0]==='off')leave();simStart(q[0]);store.set('traffic',q[0]);show('views');draw()},level===q[0]))));
-  if(sim)E.append(el('p',sim.out+' cars made it through. '+sim.cars.filter(c=>c.v<2).length+' are stopped right now.','dim'));
   E.append(el('h2','Ride in a car'),row(...D.map(d=>btn(DIR[d].name,()=>ride('car',d),cam&&cam.k==='car'&&cam.d===d))));
   const f=plan.objs.map((o,i)=>[o,i]).filter(q=>q[0].k==='flag'),r=row(btn('Plan on paper',()=>{leave();shut()},!cam));f.forEach(([o,i],n)=>{const d=dirAt(o.p)||'E';r.append(btn((f.length>1?DIR[d].name+' flagger':'Flagger'),()=>ride('flag',d,i),cam&&cam.k==='flag'&&cam.i===i))});
   r.append(btn('Drone',()=>ride('drone',D.find(d=>analyze(job).dirs[d].mode!=='open')||'E'),cam&&cam.k==='drone'),btn('Stand in the dig',()=>ride('dig',D.find(d=>analyze(job).dirs[d].mode!=='open')||'E'),cam&&cam.k==='dig'));E.append(el('h2','Stand somewhere'),r);
-  if(document.fullscreenEnabled)E.append(el('h2','Screen'),row(btn(document.fullscreenElement?'Leave full screen':'Full screen',()=>{document.fullscreenElement?document.exitFullscreen():$('app').requestFullscreen().catch(()=>say('This browser said no to full screen.'));shut()})))},
-menu(E){E.append(row(btn('Jobs',()=>show('jobs')),btn('Craft',()=>show('craft')),btn('Book',()=>show('book')),btn('Tracing paper',()=>{const b=getBook();if(!graded){say('Grade it first, then the book will show you its version.');shut();return}if(b.err){shut();say(b.err);return}if(cam)leave();trace=!trace;if(trace){whole();wide=true}shut();if(trace)say('Blue pencil is the book\'s version. Yours is underneath.');draw()},trace)));E.append(el('p',job.name+'. '+job.note))},
+  if(sim)E.append(el('p',sim.out+' cars made it through. '+sim.cars.filter(c=>c.v<2).length+' are stopped right now.','dim'));},
+menu(E){E.append(row(btn('Jobs',()=>show('jobs')),btn('Craft',()=>show('craft')),btn('Book',()=>show('book')),btn('Tracing paper',()=>{const b=getBook();if(!graded){say('Grade it first, then the book will show you its version.');shut();return}if(b.err){shut();say(b.err);return}if(cam)leave();trace=!trace;if(trace){whole();wide=true}shut();if(trace)say('Blue pencil is the book\'s version. Yours is underneath.');draw()},trace)));
+  if(document.fullscreenEnabled)E.append(el('h2','Screen'),row(btn(document.fullscreenElement?'Leave full screen':'Full screen',()=>{document.fullscreenElement?document.exitFullscreen():$('app').requestFullscreen().catch(()=>say('This browser said no to full screen.'));shut()})));E.append(el('p',job.name+'. '+job.note))},
 jobs(E){const b=store.get('best',{});E.append(el('h2','Jobs'));for(const j of JOBS){const k=el('button',null,'job');k.append(el('b',j.name),el('span',b[j.id]?'Best score '+b[j.id]:'Not graded yet','dim'));k.onclick=()=>{shut();openJob(j)};E.append(k)}},
 book(E){E.append(el('h2','The book, for this job'));const t=el('table'),h=el('tr');['Road','Speed','Taper, one lane','Buffer','Sign gap'].forEach(x=>h.append(el('th',x)));t.append(h);
   for(const[n,r]of[['East and west',job.ew],['North and south',job.ns]])if(r){const q=el('tr');[n,r.v+' mph',Math.round(taperLen(12,r.v))+' ft',SSD[r.v]+' ft',gapFor(r.v)+' ft'].forEach(x=>q.append(el('td',x)));t.append(q)}E.append(t);
@@ -229,7 +230,7 @@ $('next').onclick=()=>{look=0;pickCar()};$('plan').onclick=leave;$('pause').oncl
 for(const k of['tools','layers','views','menu'])$(k).onclick=()=>toggle(k);
 $('grade').onclick=()=>open_==='result'?shut():show('result');
 $('undo').onclick=()=>{const h=hist.pop();if(h){job=h.job;plan=h.plan;changed()}};
-function ui(){$('tools').textContent=toolName();$('undo').disabled=!hist.length}
+function ui(){mark();$('undo').disabled=!hist.length}
 /* what is this thing */
 function tell(s){let b=null,m=15;const S=scene(job),hit=(d,t)=>{if(d<m){m=d;b=t}};
   for(const u of S.util)if(on[u.k])hit(segD(u,s),UTIL[u.k][0]+'. Real locate crews mark it in '+{electric:'red',gas:'yellow',fiber:'orange',water:'blue',sewer:'green',storm:'green',reclaim:'purple'}[u.k]+' paint.'+(segRect(u.a,u.b,job.work)?' It runs right under this dig.':''));
@@ -239,4 +240,4 @@ function tell(s){let b=null,m=15;const S=scene(job),hit=(d,t)=>{if(d<m){m=d;b=t}
 level=store.get('traffic','light');
 (function(){const m=location.hash.match(/^#z=(.+)/);if(m)try{const d=JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g,'+').replace(/_/g,'/')))));openCraft(d.job,d.plan);history.replaceState(null,'',location.pathname+location.search)}catch(e){}
   if(!job)openJob(JOBS.find(j=>j.id===store.get('last',''))||JOBS[0]);size();close_();draw()})();
-addEventListener('resize',size);document.addEventListener('fullscreenchange',()=>setTimeout(size,60));requestAnimationFrame(frame);
+new ResizeObserver(size).observe($('stage'));requestAnimationFrame(frame);
