@@ -41,6 +41,7 @@ function zoneOf(A,x,taperStart){
   if(taperStart!=null)return taperStart;
   let z=Infinity;if(A.near)z=-x.half;
   if(A.dirs[DIR[x.d].opp].mode==='full')z=Math.min(z,x.s0-50);
+  if(x.mode==='full')z=Math.min(z,x.s0-x.B-50);
   return z;
 }
 function segRect(a,b,q){let t0=0,t1=1;const dx=b[0]-a[0],dy=b[1]-a[1];
@@ -174,7 +175,7 @@ function openCraft(j,p,id){mode='craft';job=sane(j);plan=sanePlan(p);siteId=id||
 function reset(){hist=[];trace=false;graded=mode==='craft';tool='move';ruler=null;drag=null;book=null;wide=false;if(cam)leave();close_();simStart(level);ui();draw();say(job.name+'. '+(job.note||'Draw your own zone, then grade it against the book.'),9000)}
 /* ---------- VIEW ---------- */
 const cv=$('c'),g=cv.getContext('2d');let W=0,H=0,dpr=1;
-function size(){dpr=Math.min(3,devicePixelRatio||1);W=cv.clientWidth;H=cv.clientHeight;cv.width=W*dpr;cv.height=H*dpr;draw()}
+function size(){dpr=Math.min(3,devicePixelRatio||1);W=cv.clientWidth;H=cv.clientHeight;cv.width=W*dpr;cv.height=H*dpr;paint()}
 const toS=p=>[(p[0]-view.x)*view.z+W/2,(p[1]-view.y)*view.z+H/2],toW=(x,y)=>[(x-W/2)/view.z+view.x,(y-H/2)/view.z+view.y];
 function close_(){const w=job.work;view={x:job.ns?(w.x+w.w/2)/2:w.x+w.w/2,y:job.ns?(w.y+w.h/2)/2:0,z:Math.max(.6,(W||390)/330)}}
 function whole(){const b=getBook();let a=[job.work.x,job.work.y,job.work.x+job.work.w,job.work.y+job.work.h];for(const o of [...b.objs,...plan.objs])for(const p of[o.a,o.b,o.p])if(p)a=[Math.min(a[0],p[0]),Math.min(a[1],p[1]),Math.max(a[2],p[0]),Math.max(a[3],p[1])];
